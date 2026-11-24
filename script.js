@@ -152,7 +152,7 @@
 
   let isMobileMenuOpen = false;
   let currentPath = '/';
-  let currentTheme = 'night';
+  let currentTheme = 'day';
   let updatesFilter = 'all';
   let githubRange = 'last';
   let githubSelectedDayText = '';
@@ -235,7 +235,7 @@
   // Day / Night Mode Theme
   // --------------------------------------------------------------------------
   function applyTheme(theme) {
-    currentTheme = theme === 'day' ? 'day' : 'night';
+    currentTheme = theme === 'night' ? 'night' : 'day';
     document.documentElement.setAttribute('data-theme', currentTheme);
 
     const themeMeta = document.getElementById('theme-color-meta');
@@ -244,7 +244,7 @@
     }
 
     try {
-      window.localStorage.setItem('portfolio-theme', currentTheme);
+      window.localStorage.setItem('portfolio-theme-v3', currentTheme);
     } catch (_) {
       // Ignore storage errors in restricted environments
     }
@@ -261,14 +261,14 @@
   }
 
   function initTheme() {
-    let savedTheme = 'night';
+    let savedTheme = 'day';
     try {
-      const stored = window.localStorage.getItem('portfolio-theme');
+      const stored = window.localStorage.getItem('portfolio-theme-v3');
       if (stored === 'day' || stored === 'night') {
         savedTheme = stored;
       }
     } catch (_) {
-      savedTheme = 'night';
+      savedTheme = 'day';
     }
     applyTheme(savedTheme);
 
@@ -1272,14 +1272,6 @@
                 <span class="github-stat-value">${escapeHtml(String(snapshot.total))}</span>
               </div>
               <div class="github-stat-item">
-                <span class="github-stat-label">Active Days</span>
-                <span class="github-stat-value">${escapeHtml(String(snapshot.activeDays))}</span>
-              </div>
-              <div class="github-stat-item">
-                <span class="github-stat-label">Current Streak</span>
-                <span class="github-stat-value">${escapeHtml(String(snapshot.currentStreak))} ${snapshot.currentStreak === 1 ? 'day' : 'days'}</span>
-              </div>
-              <div class="github-stat-item">
                 <span class="github-stat-label">Best Day</span>
                 <span class="github-stat-value">${snapshot.bestDay ? escapeHtml(`${snapshot.bestDay.count} commits`) : '0 commits'}</span>
               </div>
@@ -1710,7 +1702,7 @@
           <div class="hero-glow-1"></div>
           <div class="hero-glow-2"></div>
 
-          <div class="hero-floating-icons" aria-hidden="true">
+          <div class="hero-floating-icons">
             <div class="hero-float-cpu">${ICONS.cpu}</div>
             <div class="hero-float-terminal">${ICONS.terminal}</div>
             <div class="hero-float-code">${ICONS.code2}</div>
@@ -1718,10 +1710,15 @@
 
           <div class="container-xl hero-grid">
             <div class="hero-copy">
-              <span class="hero-badge">Software Engineering &amp; Data Science</span>
+              <div>
+                <span class="hero-badge">${escapeHtml(PROFILE.badge)}</span>
+              </div>
+
               <h1 class="hero-title">
-                Hi, I'm <span class="hero-name-gradient">Mehedi Hasan Abid</span>
+                Hi, I'm
+                <span class="hero-name-gradient">${escapeHtml(PROFILE.fullName)}</span>
               </h1>
+
               <div class="hero-typewriter-wrap">
                 I am a <span class="text-white"><span id="typewriter-text"></span><span class="typewriter-cursor">|</span></span>
               </div>
@@ -1743,7 +1740,8 @@
 
               <div class="hero-actions">
                 <a href="${escapeHtml(routeHref('/projects'))}" data-route="/projects" class="hero-btn-primary">
-                  View Projects ${ICONS.chevronRight}
+                  View Projects
+                  ${ICONS.chevronRight}
                 </a>
                 <a href="${escapeHtml(routeHref('/contact'))}" data-route="/contact" class="hero-btn-secondary">
                   Contact Me
@@ -1758,12 +1756,12 @@
                   <picture>
                     <source
                       srcset="${escapeHtml(resolveAssetUrl('images/hero-abid-640.webp'))} 640w, ${escapeHtml(resolveAssetUrl('images/hero-abid.webp'))} 1200w"
-                      sizes="(max-width: 767px) 88vw, 512px"
+                      sizes="(max-width: 767px) 92vw, (max-width: 1023px) 42vw, 592px"
                       type="image/webp"
                     />
                     <img
-                      src="${escapeHtml(resolveAssetUrl(PROFILE.heroImage || 'images/hero-abid.png'))}"
-                      alt="Mehedi Hasan Abid"
+                      src="${escapeHtml(resolveAssetUrl(PROFILE.heroImage))}"
+                      alt="${escapeHtml(PROFILE.fullName)}"
                       width="1536"
                       height="1024"
                       loading="eager"
@@ -1772,15 +1770,13 @@
                     />
                   </picture>
                 </div>
-                <div class="hero-deco-tr"></div>
-                <div class="hero-deco-bl"></div>
               </div>
             </div>
           </div>
 
           <div class="scroll-indicator">
             <span class="scroll-indicator-label">Scroll to explore</span>
-            <div class="scroll-indicator-arrow">${ICONS.arrowDown}</div>
+            ${ICONS.arrowDown}
           </div>
         </section>
 

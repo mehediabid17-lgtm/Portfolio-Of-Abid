@@ -22,19 +22,26 @@
       rel="apple-touch-icon"
       href="https://lh3.googleusercontent.com/d/1bKCgrClSnZ740vDgDpjWALJKmc0wW8Hl"
     />
-    <meta name="theme-color" id="theme-color-meta" content="#0b0e14" />
+    <meta name="theme-color" id="theme-color-meta" content="#f8fafc" />
     <script>
       (function () {
         try {
-          var t = window.localStorage.getItem('portfolio-theme');
-          if (t === 'day' || t === 'night') {
-            document.documentElement.setAttribute('data-theme', t);
-            var m = document.getElementById('theme-color-meta');
-            if (m) m.setAttribute('content', t === 'day' ? '#f8fafc' : '#0b0e14');
-          }
-        } catch (_) {}
+          var t = window.localStorage.getItem('portfolio-theme-v3');
+          if (t !== 'day' && t !== 'night') t = 'day';
+          document.documentElement.setAttribute('data-theme', t);
+          var m = document.getElementById('theme-color-meta');
+          if (m) m.setAttribute('content', t === 'day' ? '#f8fafc' : '#0b0e14');
+        } catch (_) {
+          document.documentElement.setAttribute('data-theme', 'day');
+        }
       })();
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin />
     <link
       rel="preload"
