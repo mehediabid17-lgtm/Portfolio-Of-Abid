@@ -619,6 +619,17 @@
       .slice(0, targetLimit);
   }
 
+  function estimateMilestoneReadTime(item) {
+    if (item && item.readingTime) return String(item.readingTime);
+    const text = [item?.title, item?.subtitle, item?.description, item?.category]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    const minutes = Math.max(1, Math.ceil(words / 45));
+    return `${minutes} min read`;
+  }
+
   function renderHomeLatestUpdatesSection() {
     const feed = getLatestUpdatesFeed((appConfig.updatesFeed && appConfig.updatesFeed.limit) || 10);
     const counts = {
@@ -674,19 +685,25 @@
                     : item.category === 'Experience'
                     ? 'is-experience'
                     : 'is-certificate';
+                const sideClass = idx % 2 === 0 ? 'is-left' : 'is-right';
+                const markerNum = String(idx + 1).padStart(2, '0');
+                const readTime = estimateMilestoneReadTime(item);
                 const isNewestOverall = Boolean(feed[0] && item.id === feed[0].id);
 
                 return `
-                  <article class="updates-item reveal-up" style="transition-delay: ${Math.min(idx * 20, 80)}ms">
+                  <article class="updates-item ${sideClass} reveal-up" style="transition-delay: ${Math.min(idx * 20, 80)}ms">
                     <div class="updates-rail-col" aria-hidden="true">
-                      <span class="updates-node ${nodeModifier}"></span>
+                      <span class="updates-node ${nodeModifier}">${escapeHtml(markerNum)}</span>
+                    </div>
+
+                    <div class="updates-opposite">
+                      <span class="updates-opposite-date">${escapeHtml(item.dateLabel)}</span>
+                      <span class="updates-opposite-read">${ICONS.clock}<span>${escapeHtml(readTime)}</span></span>
                     </div>
 
                     <div class="warp-card updates-card">
                       <div class="updates-meta">
                         ${isNewestOverall ? '<span class="updates-latest-label">Latest</span><span class="updates-sep" aria-hidden="true">&middot;</span>' : ''}
-                        <span class="updates-meta-date">${escapeHtml(item.dateLabel)}</span>
-                        <span class="updates-sep" aria-hidden="true">&middot;</span>
                         <span class="updates-meta-cat ${nodeModifier}">${escapeHtml(item.category)}</span>
                         <span class="updates-sep" aria-hidden="true">&middot;</span>
                         <span class="updates-meta-org">${escapeHtml(item.subtitle)}</span>
