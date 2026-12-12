@@ -25,8 +25,18 @@ function getConfiguredGithubUsername() {
   return 'mehediabid17-lgtm';
 }
 
-const GITHUB_CACHE_TTL_MS = 15 * 60 * 1000;
+const GITHUB_CACHE_TTL_MS = 3 * 60 * 1000;
 const githubCache = new Map();
+
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x2F;/g, '/');
+}
 
 function parseGithubContributionsHtml(html) {
   const contributions = [];
@@ -44,30 +54,113 @@ function parseGithubContributionsHtml(html) {
   return contributions;
 }
 
-async function fetchLiveGithubBundle(username) {
+function parseGithubRepositoriesHtml(html, username) {
+  const repos = [];
+  const items = html.match(/<li[^>]*itemprop="owns"[\s\S]*?<\/li>/g) || [];
+  for (const block of items) {
+    const nameMatch = block.match(/itemprop="name codeRepository"[^>]*>([\s\S]*?)<\/a>/);
+    const hrefMatch =
+      block.match(/itemprop="name codeRepository"[^>]*href="([^"]+)"/) ||
+      block.match(/href="(\/[^"]+\/[^"]+)"[^>]*itemprop="name codeRepository"/);
+    const name = decodeHtmlEntities(nameMatch ? nameMatch[1].replace(/<[^>]+>/g, '').trim() : '');
+    if (!name) continue;
+
+    const rawHref = hrefMatch ? hrefMatch[1].trim() : `/${username}/${name}`;
+    const url = rawHref.startsWith('http') ? rawHref : `https://github.com${rawHref}`;
+    const descMatch = block.match(/itemprop="description"[^>]*>([\s\S]*?)<\/p>/);
+    const langMatch = block.match(/itemprop="programmingLanguage"[^>]*>([\s\S]*?)<\/span>/);
+    const timeMatch = block.match(/relative-time[^>]*datetime="([^"]+)"/);
+    const isFork = /forked from/i.test(block);
+
+    repos.push({
+      name,
+      fullName: `${username}/${name}`,
+      url,
+      homepage: '',
+      description: descMatch ? decodeHtmlEntities(descMatch[1].replace(/<[^>]+>/g, '').trim()) : '',
+      language: langMatch ? decodeHtmlEntities(langMatch[1].replace(/<[^>]+>/g, '').trim()) : '',
+      topics: [],
+      stars: 0,
+      fork: isFork,
+      createdAt: '',
+      pushedAt: timeMatch ? timeMatch[1].trim() : '',
+      updatedAt: timeMatch ? timeMatch[1].trim() : '',
+    });
+  }
+
+  const counterMatch = html.match(/Repositories[\s\S]{0,250}?class="Counter"[^>]*>(\d+)</i);
+  const publicRepos = counterMatch ? Number(counterMatch[1]) || repos.length : repos.length;
+  return { repos, publicRepos };
+}
+
+async function enrichRepoFromGithubHtml(repo) {
+  try {
+    const res = await fetch(repo.url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return repo;
+    const html = await res.text();
+    const aboutMatch = html.match(/"sidebarAboutData":(\{[\s\S]*?\}),"showInsights"/);
+    if (aboutMatch) {
+      try {
+        const about = JSON.parse(`${aboutMatch[1]}}`);
+        return {
+          ...repo,
+          homepage: about.website ? String(about.website).trim() : repo.homepage,
+          description:
+            about.description && !repo.description
+              ? String(about.description).trim()
+              : repo.description,
+          topics: Array.isArray(about.topics)
+            ? about.topics.map((t) => String(t && (t.name || t)).trim()).filter(Boolean)
+            : repo.topics,
+          stars: typeof about.stargazerCount === 'number' ? about.stargazerCount : repo.stars,
+        };
+      } catch (_) {
+        // Fallback regex if sidebarAboutData JSON structure differs
+      }
+    }
+    const websiteMatch = html.match(/"sidebarAboutData":\{[^}]*"website":"([^"]+)"/);
+    if (websiteMatch && websiteMatch[1]) {
+      return { ...repo, homepage: websiteMatch[1].trim() };
+    }
+  } catch (_) {
+    // Non-critical enrichment error
+  }
+  return repo;
+}
+
+async function fetchLiveGithubBundle(username, forceRefresh = false) {
   const cached = githubCache.get(username);
-  if (cached && Date.now() - cached.fetchedAt < GITHUB_CACHE_TTL_MS) {
+  if (!forceRefresh && cached && Date.now() - cached.fetchedAt < GITHUB_CACHE_TTL_MS) {
     return cached.data;
   }
 
-  const headers = {
+  const apiHeaders = {
     'User-Agent': 'Portfolio-Of-Abid/1.0',
-    Accept: 'application/json',
+    Accept: 'application/vnd.github+json',
   };
+  if (process.env.GITHUB_TOKEN) {
+    apiHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  }
 
   const [contribRes, userRes, reposRes] = await Promise.allSettled([
     fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(username)}`, {
-      headers,
+      headers: { 'User-Agent': 'Portfolio-Of-Abid/1.0', Accept: 'application/json' },
       signal: AbortSignal.timeout(6000),
     }),
     fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, {
-      headers,
+      headers: apiHeaders,
       signal: AbortSignal.timeout(6000),
     }),
-    fetch(`https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=10&sort=pushed`, {
-      headers,
-      signal: AbortSignal.timeout(6000),
-    }),
+    fetch(
+      `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=pushed&type=owner`,
+      {
+        headers: apiHeaders,
+        signal: AbortSignal.timeout(6000),
+      }
+    ),
   ]);
 
   let totalsByYear = {};
@@ -111,16 +204,51 @@ async function fetchLiveGithubBundle(username) {
     const reposJson = await reposRes.value.json();
     if (Array.isArray(reposJson)) {
       repos = reposJson
-        .filter((r) => !r.fork)
-        .slice(0, 4)
+        .filter((r) => !r.archived && !r.disabled)
         .map((r) => ({
           name: r.name,
+          fullName: r.full_name || `${username}/${r.name}`,
           url: r.html_url,
+          homepage: r.homepage ? String(r.homepage).trim() : '',
           description: r.description || '',
           language: r.language || '',
+          topics: Array.isArray(r.topics) ? r.topics : [],
           stars: Number(r.stargazers_count) || 0,
+          fork: Boolean(r.fork),
+          createdAt: r.created_at || '',
           pushedAt: r.pushed_at || r.updated_at || '',
+          updatedAt: r.updated_at || r.pushed_at || '',
         }));
+    }
+  } else {
+    try {
+      const reposHtmlRes = await fetch(
+        `https://github.com/${encodeURIComponent(username)}?tab=repositories`,
+        { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(6000) }
+      );
+      if (reposHtmlRes.ok) {
+        const htmlText = await reposHtmlRes.text();
+        const parsed = parseGithubRepositoriesHtml(htmlText, username);
+        if (parsed.repos.length > 0) {
+          const headRepos = parsed.repos.slice(0, 12);
+          const tailRepos = parsed.repos.slice(12);
+          const enriched = await Promise.all(headRepos.map(enrichRepoFromGithubHtml));
+          repos = [...enriched, ...tailRepos];
+          if (!profile) {
+            profile = {
+              login: username,
+              name: username,
+              avatarUrl: '',
+              htmlUrl: `https://github.com/${username}`,
+              publicRepos: parsed.publicRepos,
+              followers: 0,
+              following: 0,
+            };
+          }
+        }
+      }
+    } catch (_) {
+      // Fall through cleanly
     }
   }
 
@@ -133,7 +261,7 @@ async function fetchLiveGithubBundle(username) {
     repos,
   };
 
-  if (contributions.length > 0) {
+  if (contributions.length > 0 || repos.length > 0) {
     githubCache.set(username, { fetchedAt: Date.now(), data: payload });
   }
 
@@ -161,15 +289,35 @@ async function startServer() {
 
   app.get('/api/github-contributions', async (req, res) => {
     const requested = String(req.query.user || '').trim();
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const username = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(requested)
       ? requested
       : getConfiguredGithubUsername();
     try {
-      const bundle = await fetchLiveGithubBundle(username);
-      res.setHeader('Cache-Control', 'public, max-age=300');
+      const bundle = await fetchLiveGithubBundle(username, forceRefresh);
+      res.setHeader('Cache-Control', forceRefresh ? 'no-cache' : 'public, max-age=120');
       res.json(bundle);
     } catch (err) {
       res.status(502).json({ error: 'Unable to fetch GitHub activity right now' });
+    }
+  });
+
+  app.get('/api/github-projects', async (req, res) => {
+    const requested = String(req.query.user || '').trim();
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const username = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(requested)
+      ? requested
+      : getConfiguredGithubUsername();
+    try {
+      const bundle = await fetchLiveGithubBundle(username, forceRefresh);
+      res.setHeader('Cache-Control', forceRefresh ? 'no-cache' : 'public, max-age=120');
+      res.json({
+        username: bundle.username,
+        fetchedAt: bundle.fetchedAt,
+        repos: bundle.repos || [],
+      });
+    } catch (err) {
+      res.status(502).json({ error: 'Unable to fetch GitHub projects right now' });
     }
   });
 

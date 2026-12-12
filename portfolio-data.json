@@ -338,8 +338,8 @@
       "description": "A dedicated platform for Agrapaathik to showcase community impact, manage volunteer activities, and organize social events.",
       "image": "https://lh3.googleusercontent.com/d/1MqUXwywXZ9ng9I9KxFZozTQB8OuVeoVS",
       "tech": ["React", "Tailwind CSS", "Firebase", "Motion"],
-      "link": "#",
-      "github": "#"
+      "link": "",
+      "github": "https://github.com/mehediabid17-lgtm/Agrapathik-Website"
     },
     {
       "title": "Personal Portfolio Website",
@@ -347,7 +347,7 @@
       "description": "A modern, responsive portfolio website built to highlight my expertise in Data Science, Machine Learning, and Software Engineering.",
       "image": "https://lh3.googleusercontent.com/d/1Ndola8V3NBqVVnb0o3vo7pQCcPuA8ol9",
       "tech": ["React", "TypeScript", "Tailwind CSS", "Motion"],
-      "link": "https://portfolio-of-abid.vercel.app/",
+      "link": "https://portfolioofabid.vercel.app",
       "github": "https://github.com/mehediabid17-lgtm/Portfolio-Of-Abid"
     }
   ],

@@ -102,9 +102,134 @@
   let EXPERIENCE = portfolioData.experience || [];
   let CO_CURRICULAR = portfolioData.certificates || [];
   let PROJECTS = portfolioData.projects || [];
+  let BASE_PROJECTS = Array.isArray(portfolioData.projects) ? [...portfolioData.projects] : [];
+  let liveGithubRepos = [];
   let SKILL_CATEGORIES = [];
   let TYPEWRITER_WORDS = [];
   let CUSTOM_MILESTONES = [];
+
+  function extractGithubRepoSlug(rawUrl) {
+    const match = String(rawUrl || '').match(/github\.com\/([^/]+\/[^/?#]+)/i);
+    if (!match || !match[1]) return '';
+    return match[1].replace(/\.git$/i, '').toLowerCase();
+  }
+
+  function normalizeRepoToken(value) {
+    return String(value || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '');
+  }
+
+  function formatRepoTitle(repoName) {
+    return String(repoName || '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .map((word) => {
+        if (!word) return '';
+        if (word.length <= 3 && word === word.toUpperCase()) return word;
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      })
+      .join(' ');
+  }
+
+  function formatRepoDateLabel(isoDate) {
+    if (!isoDate) return 'GitHub Sync';
+    const parsed = new Date(isoDate);
+    if (Number.isNaN(parsed.getTime())) return 'GitHub Sync';
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    return `${months[parsed.getUTCMonth()]} ${parsed.getUTCFullYear()}`;
+  }
+
+  function sanitizeHttpUrl(rawUrl) {
+    const val = String(rawUrl || '').trim();
+    if (!val || val === '#') return '';
+    return /^https?:\/\//i.test(val) ? val : '';
+  }
+
+  function mergeGithubReposWithProjects(baseProjects, repos, fallbackUsername = '') {
+    const curatedList = Array.isArray(baseProjects) ? baseProjects : [];
+    const repoList = Array.isArray(repos) ? repos : [];
+    if (!repoList.length) {
+      return curatedList.map((p) => ({ ...p }));
+    }
+
+    const matchedRepoSlugs = new Set();
+
+    const mergedCurated = curatedList.map((project) => {
+      const projSlug = extractGithubRepoSlug(project.github);
+      const projTitleToken = normalizeRepoToken(project.title);
+
+      const matchedRepo = repoList.find((repo) => {
+        const repoSlug = extractGithubRepoSlug(repo.url) || String(repo.fullName || '').toLowerCase();
+        if (projSlug && repoSlug === projSlug) return true;
+        const repoToken = normalizeRepoToken(repo.name);
+        if (repoToken && projTitleToken && (projTitleToken.includes(repoToken) || repoToken.includes(projTitleToken))) {
+          return true;
+        }
+        return false;
+      });
+
+      if (!matchedRepo) return { ...project };
+
+      const slug = extractGithubRepoSlug(matchedRepo.url) || String(matchedRepo.fullName || '').toLowerCase();
+      if (slug) matchedRepoSlugs.add(slug);
+
+      const currentGithub = sanitizeHttpUrl(project.github);
+      const currentLink = sanitizeHttpUrl(project.link);
+      const repoHomepage = sanitizeHttpUrl(matchedRepo.homepage);
+
+      return {
+        ...project,
+        github: currentGithub || matchedRepo.url || '',
+        link: currentLink || repoHomepage || '',
+        updatedAt: project.updatedAt || matchedRepo.pushedAt || matchedRepo.updatedAt || ''
+      };
+    });
+
+    const autoSyncedProjects = [];
+    for (const repo of repoList) {
+      const slug = extractGithubRepoSlug(repo.url) || String(repo.fullName || '').toLowerCase();
+      if (slug && matchedRepoSlugs.has(slug)) continue;
+      if (!repo.name || !repo.url) continue;
+
+      const owner =
+        (slug && slug.split('/')[0]) ||
+        fallbackUsername ||
+        'mehediabid17-lgtm';
+
+      const techTags = [];
+      const seenTech = new Set();
+      [repo.language, ...(Array.isArray(repo.topics) ? repo.topics : [])].forEach((tag) => {
+        const clean = String(tag || '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (seenTech.has(key)) return;
+        seenTech.add(key);
+        techTags.push(clean);
+      });
+
+      autoSyncedProjects.push({
+        title: formatRepoTitle(repo.name),
+        date: formatRepoDateLabel(repo.pushedAt || repo.createdAt),
+        description:
+          (repo.description && String(repo.description).trim()) ||
+          `Open-source ${repo.language || 'software'} project synced directly from GitHub.`,
+        image: `https://opengraph.githubassets.com/1/${encodeURIComponent(owner)}/${encodeURIComponent(repo.name)}`,
+        tech: techTags.length ? techTags.slice(0, 4) : ['GitHub'],
+        link: sanitizeHttpUrl(repo.homepage),
+        github: repo.url,
+        updatedAt: repo.pushedAt || repo.updatedAt || repo.createdAt || '',
+        isAutoSynced: true
+      });
+    }
+
+    return [...autoSyncedProjects, ...mergedCurated];
+  }
 
   function hydrateDataBindings(nextPortfolioData, nextAppConfig) {
     if (nextPortfolioData) portfolioData = nextPortfolioData;
@@ -115,7 +240,8 @@
     EDUCATION = Array.isArray(portfolioData.education) ? portfolioData.education : [];
     EXPERIENCE = Array.isArray(portfolioData.experience) ? portfolioData.experience : [];
     CO_CURRICULAR = Array.isArray(portfolioData.certificates) ? portfolioData.certificates : [];
-    PROJECTS = Array.isArray(portfolioData.projects) ? portfolioData.projects : [];
+    BASE_PROJECTS = Array.isArray(portfolioData.projects) ? [...portfolioData.projects] : [];
+    PROJECTS = mergeGithubReposWithProjects(BASE_PROJECTS, liveGithubRepos);
     SKILL_CATEGORIES = (portfolioData.skillCategories || []).map((cat) => ({
       ...cat,
       icon: ICONS[cat.iconKey] || ICONS.code2
@@ -601,6 +727,7 @@
     const pickedCert = certificateItems.slice(0, minCertCount);
 
     const overflowPool = [
+      ...projectItems.slice(minProjects),
       ...experienceItems.slice(minExpCount),
       ...certificateItems.slice(minCertCount)
     ].sort((a, b) => b.sortScore - a.sortScore);
@@ -841,13 +968,13 @@
         <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <linearGradient id="nhmsc-crest-grad" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#a78bfa" />
-              <stop offset="100%" stop-color="#6366f1" />
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#0284c7" />
             </linearGradient>
           </defs>
           <path d="M24 4L40 10V22.5C40 32.8 33.1 40.7 24 44C14.9 40.7 8 32.8 8 22.5V10L24 4Z" fill="url(#nhmsc-crest-grad)" fill-opacity="0.16" stroke="url(#nhmsc-crest-grad)" stroke-width="2" stroke-linejoin="round" />
-          <path d="M24 11.5L32.5 15.8L24 20.1L15.5 15.8L24 11.5Z" stroke="#a78bfa" stroke-width="1.6" stroke-linejoin="round" />
-          <path d="M18.5 17.8V22.2C18.5 23.8 21 25 24 25C27 25 29.5 23.8 29.5 22.2V17.8" stroke="#a78bfa" stroke-width="1.6" stroke-linecap="round" />
+          <path d="M24 11.5L32.5 15.8L24 20.1L15.5 15.8L24 11.5Z" stroke="var(--color-accent, #0284c7)" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M18.5 17.8V22.2C18.5 23.8 21 25 24 25C27 25 29.5 23.8 29.5 22.2V17.8" stroke="var(--color-accent, #0284c7)" stroke-width="1.6" stroke-linecap="round" />
           <text x="24" y="36" text-anchor="middle" fill="currentColor" font-size="6.4" font-weight="800" font-family="ui-sans-serif, system-ui, sans-serif" letter-spacing="0.35">NHMSC</text>
         </svg>
       `;
@@ -960,8 +1087,15 @@
     {
       name: 'Portfolio-Of-Abid',
       url: 'https://github.com/mehediabid17-lgtm/Portfolio-Of-Abid',
+      homepage: 'https://portfolioofabid.vercel.app',
       language: 'JavaScript',
-      pushedAt: '2026-11-20'
+      pushedAt: '2026-12-05'
+    },
+    {
+      name: 'Agrapathik-Website',
+      url: 'https://github.com/mehediabid17-lgtm/Agrapathik-Website',
+      language: 'HTML',
+      pushedAt: '2026-07-20'
     },
     {
       name: 'Banking_Transaction_Management_System',
@@ -1407,6 +1541,25 @@
     window.requestAnimationFrame(scrollGithubHeatmapToRecent);
   }
 
+  function getProjectsDigest(projectsList) {
+    return (Array.isArray(projectsList) ? projectsList : [])
+      .map((p) => `${p.title || ''}|${p.github || ''}|${p.link || ''}|${(p.tech || []).join(',')}`)
+      .join('||');
+  }
+
+  function refreshExploreJourneySection(makeVisibleImmediately = false) {
+    const existing = document.getElementById('explore-journey-section');
+    if (!existing) return;
+    existing.outerHTML = renderExploreJourney();
+    if (makeVisibleImmediately) {
+      document
+        .querySelectorAll('#explore-journey-section .reveal-up')
+        .forEach((el) => el.classList.add('is-visible'));
+    } else {
+      initObservers();
+    }
+  }
+
   function getGithubStateDigest(state) {
     if (!state) return '';
     const active = (Array.isArray(state.contributions) ? state.contributions : [])
@@ -1414,8 +1567,7 @@
       .map((c) => `${c.date}:${c.count}`)
       .join(',');
     const repos = (Array.isArray(state.repos) ? state.repos : [])
-      .slice(0, 3)
-      .map((r) => `${r.name || ''}|${r.language || ''}`)
+      .map((r) => `${r.name || ''}|${r.url || ''}|${r.homepage || ''}|${r.language || ''}|${r.pushedAt || ''}`)
       .join(',');
     const publicRepos = (state.profile && state.profile.publicRepos) || 0;
     const years = state.totalsByYear ? JSON.stringify(state.totalsByYear) : '';
@@ -1423,22 +1575,53 @@
   }
 
   function applyGithubBundle(bundle) {
-    if (!bundle || !Array.isArray(bundle.contributions) || !bundle.contributions.length) return;
-    const sortedContributions = [...bundle.contributions].sort((a, b) =>
-      String(a.date || '').localeCompare(String(b.date || ''))
-    );
+    if (!bundle) return;
+    const hasContribs = Array.isArray(bundle.contributions) && bundle.contributions.length > 0;
+    const hasRepos = Array.isArray(bundle.repos) && bundle.repos.length > 0;
+    if (!hasContribs && !hasRepos) return;
+
+    const sortedContributions = hasContribs
+      ? [...bundle.contributions].sort((a, b) =>
+          String(a.date || '').localeCompare(String(b.date || ''))
+        )
+      : githubActivityState.contributions;
+
+    const nextRepos = hasRepos ? bundle.repos : githubActivityState.repos;
+    const resolvedUsername = bundle.username || extractGithubUsername();
+
     const nextState = {
-      username: bundle.username || extractGithubUsername(),
+      username: resolvedUsername,
       isLive: true,
       totalsByYear: bundle.totalsByYear || githubActivityState.totalsByYear,
       contributions: sortedContributions,
       profile: bundle.profile || githubActivityState.profile,
-      repos: Array.isArray(bundle.repos) && bundle.repos.length ? bundle.repos : githubActivityState.repos
+      repos: nextRepos
     };
-    const changed = getGithubStateDigest(nextState) !== getGithubStateDigest(githubActivityState);
+
+    const prevProjectsDigest = getProjectsDigest(PROJECTS);
+    if (hasRepos) {
+      liveGithubRepos = nextRepos;
+      PROJECTS = mergeGithubReposWithProjects(BASE_PROJECTS, liveGithubRepos, resolvedUsername);
+    }
+    const projectsChanged = getProjectsDigest(PROJECTS) !== prevProjectsDigest;
+    const contribChanged = getGithubStateDigest(nextState) !== getGithubStateDigest(githubActivityState);
+
     githubActivityState = nextState;
-    if (changed && currentPath === '/') {
-      refreshGithubContributionsSection(true);
+
+    if (currentPath === '/') {
+      if (contribChanged) {
+        refreshGithubContributionsSection(true);
+      }
+      if (projectsChanged) {
+        refreshLatestUpdatesSection(true);
+        refreshExploreJourneySection(true);
+      }
+    } else if (projectsChanged) {
+      if (currentPath === '/projects') {
+        renderCurrentPage();
+      } else {
+        refreshExploreJourneySection(true);
+      }
     }
   }
 
@@ -1447,12 +1630,12 @@
     githubDataLoadStarted = true;
 
     const username = extractGithubUsername();
-    const cacheKey = `portfolio-gh-v1-${username}`;
+    const cacheKey = `portfolio-gh-v2-${username}`;
     try {
       const cachedRaw = window.sessionStorage.getItem(cacheKey);
       if (cachedRaw) {
         const cached = JSON.parse(cachedRaw);
-        if (cached && cached.ts && Date.now() - cached.ts < 15 * 60 * 1000 && cached.data) {
+        if (cached && cached.ts && Date.now() - cached.ts < 3 * 60 * 1000 && cached.data) {
           applyGithubBundle(cached.data);
           return;
         }
@@ -1473,20 +1656,22 @@
         fetch(`https://api.github.com/users/${encodeURIComponent(username)}`).then((r) =>
           r.ok ? r.json() : null
         ),
-        fetch(`https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=10&sort=pushed`).then((r) =>
+        fetch(`https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=pushed&type=owner`).then((r) =>
           r.ok ? r.json() : null
         )
       ]).then(([contribRes, userRes, reposRes]) => {
         const contribJson = contribRes.status === 'fulfilled' ? contribRes.value : null;
-        if (!contribJson || !Array.isArray(contribJson.contributions) || !contribJson.contributions.length) {
-          return null;
-        }
         const userJson = userRes.status === 'fulfilled' ? userRes.value : null;
         const reposJson = reposRes.status === 'fulfilled' ? reposRes.value : null;
+        const hasContribs = Boolean(contribJson && Array.isArray(contribJson.contributions) && contribJson.contributions.length);
+        const hasRepos = Boolean(Array.isArray(reposJson) && reposJson.length);
+        if (!hasContribs && !hasRepos) {
+          return null;
+        }
         return {
           username,
-          totalsByYear: contribJson.total || {},
-          contributions: contribJson.contributions,
+          totalsByYear: (contribJson && contribJson.total) || {},
+          contributions: hasContribs ? contribJson.contributions : [],
           profile: userJson
             ? {
                 login: userJson.login || username,
@@ -1495,15 +1680,22 @@
                 followers: Number(userJson.followers) || 0
               }
             : null,
-          repos: Array.isArray(reposJson)
+          repos: hasRepos
             ? reposJson
-                .filter((r) => !r.fork)
-                .slice(0, 4)
+                .filter((r) => !r.archived && !r.disabled)
                 .map((r) => ({
                   name: r.name,
+                  fullName: r.full_name || `${username}/${r.name}`,
                   url: r.html_url,
+                  homepage: r.homepage ? String(r.homepage).trim() : '',
+                  description: r.description || '',
                   language: r.language || '',
-                  pushedAt: r.pushed_at || ''
+                  topics: Array.isArray(r.topics) ? r.topics : [],
+                  stars: Number(r.stargazers_count) || 0,
+                  fork: Boolean(r.fork),
+                  createdAt: r.created_at || '',
+                  pushedAt: r.pushed_at || r.updated_at || '',
+                  updatedAt: r.updated_at || r.pushed_at || ''
                 }))
             : []
         };
@@ -1516,9 +1708,37 @@
       : Promise.resolve(null);
 
     initialPromise
-      .then((bundle) => (bundle && bundle.contributions && bundle.contributions.length ? bundle : fetchDirectGithub()))
       .then((bundle) => {
-        if (bundle && Array.isArray(bundle.contributions) && bundle.contributions.length) {
+        const serverHasData =
+          bundle &&
+          ((Array.isArray(bundle.contributions) && bundle.contributions.length > 0) ||
+            (Array.isArray(bundle.repos) && bundle.repos.length > 0));
+        if (serverHasData && Array.isArray(bundle.repos) && bundle.repos.length > 0) {
+          return bundle;
+        }
+        return fetchDirectGithub().then((direct) => {
+          if (!direct) return bundle;
+          return {
+            username,
+            totalsByYear:
+              direct.totalsByYear && Object.keys(direct.totalsByYear).length
+                ? direct.totalsByYear
+                : (bundle && bundle.totalsByYear) || {},
+            contributions:
+              direct.contributions && direct.contributions.length
+                ? direct.contributions
+                : (bundle && bundle.contributions) || [],
+            profile: direct.profile || (bundle && bundle.profile) || null,
+            repos: direct.repos && direct.repos.length ? direct.repos : (bundle && bundle.repos) || []
+          };
+        });
+      })
+      .then((bundle) => {
+        if (
+          bundle &&
+          ((Array.isArray(bundle.contributions) && bundle.contributions.length) ||
+            (Array.isArray(bundle.repos) && bundle.repos.length))
+        ) {
           saveToCache(bundle);
           applyGithubBundle(bundle);
         }
@@ -1584,7 +1804,7 @@
     ].filter((cat) => normalizePath(cat.href) !== normalizePath(currentPath));
 
     return `
-      <section class="explore-section">
+      <section id="explore-journey-section" class="explore-section">
         <div class="container-xl">
           <div class="section-header-center">
             <h2 class="explore-title">Explore My Journey</h2>
