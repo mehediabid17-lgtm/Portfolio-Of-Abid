@@ -319,6 +319,15 @@ window.__PORTFOLIO_DATA__ = {
   ],
   "projects": [
     {
+      "title": "LabFix — University Lab Maintenance",
+      "date": "December 2026",
+      "description": "A university lab maintenance and issue-tracking system built to streamline equipment fault reporting, repair workflows, and laboratory upkeep.",
+      "image": "https://opengraph.githubassets.com/1/mehediabid17-lgtm/LabFix---University-Lab-Maintenance",
+      "tech": ["JavaScript", "Web App", "Lab Management"],
+      "link": "https://labfix-1.ai.studio/",
+      "github": "https://github.com/mehediabid17-lgtm/LabFix---University-Lab-Maintenance"
+    },
+    {
       "title": "Banking Transaction Management System",
       "date": "December 2025",
       "description": "A secure and efficient system for managing bank transactions, account balances, and financial records with data-driven insights.",

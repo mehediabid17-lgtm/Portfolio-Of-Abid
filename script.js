@@ -1085,6 +1085,13 @@
 
   const DEFAULT_GITHUB_REPOS = [
     {
+      name: 'LabFix---University-Lab-Maintenance',
+      url: 'https://github.com/mehediabid17-lgtm/LabFix---University-Lab-Maintenance',
+      homepage: 'https://labfix-1.ai.studio/',
+      language: 'JavaScript',
+      pushedAt: '2026-12-13'
+    },
+    {
       name: 'Portfolio-Of-Abid',
       url: 'https://github.com/mehediabid17-lgtm/Portfolio-Of-Abid',
       homepage: 'https://portfolioofabid.vercel.app',
