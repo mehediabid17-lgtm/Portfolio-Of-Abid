@@ -41,10 +41,9 @@ window.__PORTFOLIO_DATA__ = {
   },
   "navLinks": [
     { "name": "Home", "href": "/" },
-    { "name": "Education", "href": "/education" },
+    { "name": "Projects", "href": "/projects" },
     { "name": "Experience", "href": "/experience" },
     { "name": "Certificates", "href": "/certificates" },
-    { "name": "Projects", "href": "/projects" },
     { "name": "Contact", "href": "/contact" }
   ],
   "journeyPages": [
@@ -57,12 +56,12 @@ window.__PORTFOLIO_DATA__ = {
       "textColor": "text-slate-400"
     },
     {
-      "title": "Education",
-      "desc": "Academic background and certifications.",
-      "iconKey": "bookOpen",
-      "href": "/education",
-      "bgColor": "bg-violet-soft",
-      "textColor": "text-violet-400"
+      "title": "Projects",
+      "desc": "Showcase of my technical builds.",
+      "iconKey": "layers",
+      "href": "/projects",
+      "bgColor": "bg-emerald-soft",
+      "textColor": "text-emerald-400"
     },
     {
       "title": "Experience",
@@ -79,14 +78,6 @@ window.__PORTFOLIO_DATA__ = {
       "href": "/certificates",
       "bgColor": "bg-amber-soft",
       "textColor": "text-amber-400"
-    },
-    {
-      "title": "Projects",
-      "desc": "Showcase of my technical builds.",
-      "iconKey": "layers",
-      "href": "/projects",
-      "bgColor": "bg-emerald-soft",
-      "textColor": "text-emerald-400"
     },
     {
       "title": "Contact",

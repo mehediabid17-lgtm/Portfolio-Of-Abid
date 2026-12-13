@@ -41,9 +41,9 @@
     profile: {},
     navLinks: [
       { name: 'Home', href: '/' },
+      { name: 'Projects', href: '/projects' },
       { name: 'Experience', href: '/experience' },
       { name: 'Certificates', href: '/certificates' },
-      { name: 'Projects', href: '/projects' },
       { name: 'Contact', href: '/contact' }
     ],
     education: [],
@@ -1775,6 +1775,19 @@
 
     const envelopeCategories = [
       {
+        name: 'Projects',
+        href: '/projects',
+        accent: 'emerald',
+        icon: ICONS.layers,
+        summary: `${PROJECTS.length} Builds · Code & Web`,
+        previews: projectPreviews.map((item) => ({
+          title: item.title,
+          meta: item.date || 'Featured',
+          sub: Array.isArray(item.tech) ? item.tech.slice(0, 3).join(' · ') : '',
+          image: item.image
+        }))
+      },
+      {
         name: 'Experience',
         href: '/experience',
         accent: 'blue',
@@ -1798,19 +1811,6 @@
           meta: item.year,
           sub: item.organization,
           image: item.certificate
-        }))
-      },
-      {
-        name: 'Projects',
-        href: '/projects',
-        accent: 'emerald',
-        icon: ICONS.layers,
-        summary: `${PROJECTS.length} Builds · Code & Web`,
-        previews: projectPreviews.map((item) => ({
-          title: item.title,
-          meta: item.date || 'Featured',
-          sub: Array.isArray(item.tech) ? item.tech.slice(0, 3).join(' · ') : '',
-          image: item.image
         }))
       }
     ].filter((cat) => normalizePath(cat.href) !== normalizePath(currentPath));
