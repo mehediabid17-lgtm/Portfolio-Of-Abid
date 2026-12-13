@@ -131,6 +131,125 @@ async function enrichRepoFromGithubHtml(repo) {
   return repo;
 }
 
+const PKG_TECH_MAP = {
+  express: 'Express.js',
+  fastify: 'Fastify',
+  mysql2: 'MySQL',
+  mysql: 'MySQL',
+  pg: 'PostgreSQL',
+  postgres: 'PostgreSQL',
+  mongoose: 'MongoDB',
+  mongodb: 'MongoDB',
+  sqlite3: 'SQLite',
+  'better-sqlite3': 'SQLite',
+  react: 'React',
+  next: 'Next.js',
+  vue: 'Vue.js',
+  svelte: 'Svelte',
+  vite: 'Vite',
+  tailwindcss: 'Tailwind CSS',
+  typescript: 'TypeScript',
+  firebase: 'Firebase',
+  'firebase-admin': 'Firebase',
+  prisma: 'Prisma',
+  '@prisma/client': 'Prisma',
+  'drizzle-orm': 'Drizzle ORM',
+  'socket.io': 'Socket.IO',
+};
+
+const PY_TECH_MAP = {
+  flask: 'Flask',
+  django: 'Django',
+  fastapi: 'FastAPI',
+  pandas: 'Pandas',
+  numpy: 'NumPy',
+  'scikit-learn': 'Scikit-Learn',
+  tensorflow: 'TensorFlow',
+  torch: 'PyTorch',
+  matplotlib: 'Matplotlib',
+};
+
+async function enrichRepoStackFromGithub(repo, apiHeaders) {
+  const fullName = repo.fullName || '';
+  if (!fullName) return repo;
+
+  const languages = repo.language ? [repo.language] : [];
+  const frameworks = [];
+
+  try {
+    const [langRes, pkgRes, reqRes] = await Promise.allSettled([
+      fetch(`https://api.github.com/repos/${fullName}/languages`, {
+        headers: apiHeaders,
+        signal: AbortSignal.timeout(3500),
+      }),
+      fetch(`https://raw.githubusercontent.com/${fullName}/HEAD/package.json`, {
+        headers: { 'User-Agent': 'Portfolio-Of-Abid/1.0' },
+        signal: AbortSignal.timeout(3500),
+      }),
+      fetch(`https://raw.githubusercontent.com/${fullName}/HEAD/requirements.txt`, {
+        headers: { 'User-Agent': 'Portfolio-Of-Abid/1.0' },
+        signal: AbortSignal.timeout(3500),
+      }),
+    ]);
+
+    if (langRes.status === 'fulfilled' && langRes.value.ok) {
+      const langMap = await langRes.value.json();
+      if (langMap && typeof langMap === 'object') {
+        const sortedLangs = Object.entries(langMap)
+          .sort((a, b) => Number(b[1]) - Number(a[1]))
+          .map(([lang]) => lang);
+        if (sortedLangs.length) {
+          languages.splice(0, languages.length, ...sortedLangs);
+        }
+      }
+    }
+
+    if (pkgRes.status === 'fulfilled' && pkgRes.value.ok) {
+      try {
+        const pkg = await pkgRes.value.json();
+        const deps = {
+          ...(pkg && pkg.dependencies ? pkg.dependencies : {}),
+          ...(pkg && pkg.devDependencies ? pkg.devDependencies : {}),
+        };
+        const depNames = Object.keys(deps).map((k) => k.toLowerCase());
+        if (depNames.some((d) => ['express', 'fastify', 'mysql2', 'pg', 'mongoose', 'compression'].includes(d))) {
+          frameworks.push('Node.js');
+        }
+        for (const dep of depNames) {
+          if (PKG_TECH_MAP[dep] && !frameworks.includes(PKG_TECH_MAP[dep])) {
+            frameworks.push(PKG_TECH_MAP[dep]);
+          }
+        }
+      } catch (_) {
+        // Ignore malformed package.json
+      }
+    }
+
+    if (reqRes.status === 'fulfilled' && reqRes.value.ok) {
+      try {
+        const reqText = await reqRes.value.text();
+        const lines = reqText.split(/\r?\n/);
+        for (const line of lines) {
+          const pkgName = line.split(/[=<>!~[\s#]/)[0].trim().toLowerCase();
+          if (PY_TECH_MAP[pkgName] && !frameworks.includes(PY_TECH_MAP[pkgName])) {
+            frameworks.push(PY_TECH_MAP[pkgName]);
+          }
+        }
+      } catch (_) {
+        // Ignore malformed requirements.txt
+      }
+    }
+  } catch (_) {
+    // Non-critical stack enrichment
+  }
+
+  return {
+    ...repo,
+    languages,
+    frameworks,
+  };
+}
+
 async function fetchLiveGithubBundle(username, forceRefresh = false) {
   const cached = githubCache.get(username);
   if (!forceRefresh && cached && Date.now() - cached.fetchedAt < GITHUB_CACHE_TTL_MS) {
@@ -212,6 +331,8 @@ async function fetchLiveGithubBundle(username, forceRefresh = false) {
           homepage: r.homepage ? String(r.homepage).trim() : '',
           description: r.description || '',
           language: r.language || '',
+          languages: r.language ? [r.language] : [],
+          frameworks: [],
           topics: Array.isArray(r.topics) ? r.topics : [],
           stars: Number(r.stargazers_count) || 0,
           fork: Boolean(r.fork),
@@ -250,6 +371,15 @@ async function fetchLiveGithubBundle(username, forceRefresh = false) {
     } catch (_) {
       // Fall through cleanly
     }
+  }
+
+  if (repos.length > 0) {
+    const headRepos = repos.slice(0, 10);
+    const tailRepos = repos.slice(10);
+    const enrichedStacks = await Promise.all(
+      headRepos.map((repo) => enrichRepoStackFromGithub(repo, apiHeaders))
+    );
+    repos = [...enrichedStacks, ...tailRepos];
   }
 
   const payload = {

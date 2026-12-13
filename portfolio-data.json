@@ -326,36 +326,36 @@
     {
       "title": "LabFix — University Lab Maintenance",
       "date": "December 2026",
-      "description": "A university lab maintenance and issue-tracking system built to streamline equipment fault reporting, repair workflows, and laboratory upkeep.",
+      "description": "A university lab maintenance and complaint-tracking web application built with Node.js, Express.js, and MySQL, featuring role-based authentication and equipment repair workflows.",
       "image": "https://opengraph.githubassets.com/1/mehediabid17-lgtm/LabFix---University-Lab-Maintenance",
-      "tech": ["JavaScript", "Web App", "Lab Management"],
+      "tech": ["JavaScript", "Node.js", "Express.js", "MySQL", "HTML", "CSS"],
       "link": "https://labfix-1.ai.studio/",
       "github": "https://github.com/mehediabid17-lgtm/LabFix---University-Lab-Maintenance"
     },
     {
       "title": "Banking Transaction Management System",
       "date": "December 2025",
-      "description": "A secure and efficient system for managing bank transactions, account balances, and financial records with data-driven insights.",
+      "description": "A CLI-based banking transaction management system written in C with modular headers and binary file storage for account balances and transaction logs.",
       "image": "images/banking-system.webp",
-      "tech": ["C", "File Handling", "Data Management"],
+      "tech": ["C", "File Handling", "Binary Files", "CLI"],
       "link": "",
       "github": "https://github.com/mehediabid17-lgtm/Banking_Transaction_Management_System"
     },
     {
       "title": "Agrapathik Social Organization Website",
       "date": "In Progress",
-      "description": "A dedicated platform for Agrapaathik to showcase community impact, manage volunteer activities, and organize social events.",
+      "description": "A multi-page community website for Agrapaathik built with HTML, CSS, and JavaScript to showcase social initiatives, volunteer programs, and events.",
       "image": "https://lh3.googleusercontent.com/d/1MqUXwywXZ9ng9I9KxFZozTQB8OuVeoVS",
-      "tech": ["React", "Tailwind CSS", "Firebase", "Motion"],
-      "link": "",
+      "tech": ["HTML", "CSS", "JavaScript"],
+      "link": "https://prantokarmokar365.github.io/Agrapathik-Website/",
       "github": "https://github.com/mehediabid17-lgtm/Agrapathik-Website"
     },
     {
       "title": "Personal Portfolio Website",
       "date": "January 2026 – Updating",
-      "description": "A modern, responsive portfolio website built to highlight my expertise in Data Science, Machine Learning, and Software Engineering.",
+      "description": "A modern, responsive personal portfolio built with vanilla JavaScript, CSS, HTML, Node.js, Express.js, and Vite with live GitHub synchronization.",
       "image": "https://lh3.googleusercontent.com/d/1Ndola8V3NBqVVnb0o3vo7pQCcPuA8ol9",
-      "tech": ["React", "TypeScript", "Tailwind CSS", "Motion"],
+      "tech": ["JavaScript", "HTML", "CSS", "Node.js", "Express.js", "Vite"],
       "link": "https://portfolioofabid.vercel.app",
       "github": "https://github.com/mehediabid17-lgtm/Portfolio-Of-Abid"
     }

@@ -204,7 +204,11 @@
 
       const techTags = [];
       const seenTech = new Set();
-      [repo.language, ...(Array.isArray(repo.topics) ? repo.topics : [])].forEach((tag) => {
+      [
+        ...(Array.isArray(repo.languages) ? repo.languages : [repo.language]),
+        ...(Array.isArray(repo.frameworks) ? repo.frameworks : []),
+        ...(Array.isArray(repo.topics) ? repo.topics : [])
+      ].forEach((tag) => {
         const clean = String(tag || '').trim();
         if (!clean) return;
         const key = clean.toLowerCase();
@@ -220,7 +224,7 @@
           (repo.description && String(repo.description).trim()) ||
           `Open-source ${repo.language || 'software'} project synced directly from GitHub.`,
         image: `https://opengraph.githubassets.com/1/${encodeURIComponent(owner)}/${encodeURIComponent(repo.name)}`,
-        tech: techTags.length ? techTags.slice(0, 4) : ['GitHub'],
+        tech: techTags.length ? techTags.slice(0, 6) : ['GitHub'],
         link: sanitizeHttpUrl(repo.homepage),
         github: repo.url,
         updatedAt: repo.pushedAt || repo.updatedAt || repo.createdAt || '',
@@ -1101,6 +1105,7 @@
     {
       name: 'Agrapathik-Website',
       url: 'https://github.com/mehediabid17-lgtm/Agrapathik-Website',
+      homepage: 'https://prantokarmokar365.github.io/Agrapathik-Website/',
       language: 'HTML',
       pushedAt: '2026-07-20'
     },
@@ -1637,7 +1642,7 @@
     githubDataLoadStarted = true;
 
     const username = extractGithubUsername();
-    const cacheKey = `portfolio-gh-v2-${username}`;
+    const cacheKey = `portfolio-gh-v3-${username}`;
     try {
       const cachedRaw = window.sessionStorage.getItem(cacheKey);
       if (cachedRaw) {
