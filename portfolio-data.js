@@ -331,7 +331,7 @@ window.__PORTFOLIO_DATA__ = {
       "title": "Agrapathik Social Organization Website",
       "date": "In Progress",
       "description": "A multi-page community website for Agrapaathik built with HTML, CSS, and JavaScript to showcase social initiatives, volunteer programs, and events.",
-      "image": "https://opengraph.githubassets.com/1/mehediabid17-lgtm/Agrapathik-Website",
+      "image": "https://lh3.googleusercontent.com/d/1MqUXwywXZ9ng9I9KxFZozTQB8OuVeoVS",
       "tech": ["HTML", "CSS", "JavaScript"],
       "link": "https://prantokarmokar365.github.io/Agrapathik-Website/",
       "github": "https://github.com/mehediabid17-lgtm/Agrapathik-Website"
