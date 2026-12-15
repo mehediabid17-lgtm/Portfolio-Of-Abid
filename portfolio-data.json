@@ -324,6 +324,15 @@
   ],
   "projects": [
     {
+      "title": "Happy 6th Anniversary",
+      "date": "December 2026",
+      "description": "An interactive 6th anniversary celebration web application built with TypeScript, React, Tailwind CSS, Motion, and an Express/Vite backend.",
+      "image": "https://opengraph.githubassets.com/1/mehediabid17-lgtm/happy-6th-Anniversary",
+      "tech": ["TypeScript", "React", "Tailwind CSS", "Vite", "Node.js", "Express.js"],
+      "link": "https://happy-6th-anniversary-zeta.vercel.app",
+      "github": "https://github.com/mehediabid17-lgtm/happy-6th-Anniversary"
+    },
+    {
       "title": "LabFix — University Lab Maintenance",
       "date": "December 2026",
       "description": "A university lab maintenance and complaint-tracking web application built with Node.js, Express.js, and MySQL, featuring role-based authentication and equipment repair workflows.",

@@ -25,7 +25,7 @@ function getConfiguredGithubUsername() {
   return 'mehediabid17-lgtm';
 }
 
-const GITHUB_CACHE_TTL_MS = 3 * 60 * 1000;
+const GITHUB_CACHE_TTL_MS = 60 * 1000;
 const githubCache = new Map();
 
 function decodeHtmlEntities(str) {
@@ -72,13 +72,17 @@ function parseGithubRepositoriesHtml(html, username) {
     const timeMatch = block.match(/relative-time[^>]*datetime="([^"]+)"/);
     const isFork = /forked from/i.test(block);
 
+    const lang = langMatch ? decodeHtmlEntities(langMatch[1].replace(/<[^>]+>/g, '').trim()) : '';
+
     repos.push({
       name,
       fullName: `${username}/${name}`,
       url,
       homepage: '',
       description: descMatch ? decodeHtmlEntities(descMatch[1].replace(/<[^>]+>/g, '').trim()) : '',
-      language: langMatch ? decodeHtmlEntities(langMatch[1].replace(/<[^>]+>/g, '').trim()) : '',
+      language: lang,
+      languages: lang ? [lang] : [],
+      frameworks: [],
       topics: [],
       stars: 0,
       fork: isFork,
@@ -169,19 +173,25 @@ const PY_TECH_MAP = {
   matplotlib: 'Matplotlib',
 };
 
-async function enrichRepoStackFromGithub(repo, apiHeaders) {
+async function enrichRepoStackFromGithub(repo, apiHeaders, skipApiLanguages = false) {
   const fullName = repo.fullName || '';
   if (!fullName) return repo;
 
-  const languages = repo.language ? [repo.language] : [];
-  const frameworks = [];
+  const languages = Array.isArray(repo.languages) && repo.languages.length
+    ? [...repo.languages]
+    : repo.language
+      ? [repo.language]
+      : [];
+  const frameworks = Array.isArray(repo.frameworks) ? [...repo.frameworks] : [];
 
   try {
     const [langRes, pkgRes, reqRes] = await Promise.allSettled([
-      fetch(`https://api.github.com/repos/${fullName}/languages`, {
-        headers: apiHeaders,
-        signal: AbortSignal.timeout(3500),
-      }),
+      skipApiLanguages
+        ? Promise.resolve(null)
+        : fetch(`https://api.github.com/repos/${fullName}/languages`, {
+            headers: apiHeaders,
+            signal: AbortSignal.timeout(3500),
+          }),
       fetch(`https://raw.githubusercontent.com/${fullName}/HEAD/package.json`, {
         headers: { 'User-Agent': 'Portfolio-Of-Abid/1.0' },
         signal: AbortSignal.timeout(3500),
@@ -192,7 +202,7 @@ async function enrichRepoStackFromGithub(repo, apiHeaders) {
       }),
     ]);
 
-    if (langRes.status === 'fulfilled' && langRes.value.ok) {
+    if (langRes.status === 'fulfilled' && langRes.value && langRes.value.ok) {
       const langMap = await langRes.value.json();
       if (langMap && typeof langMap === 'object') {
         const sortedLangs = Object.entries(langMap)
@@ -318,6 +328,7 @@ async function fetchLiveGithubBundle(username, forceRefresh = false) {
     };
   }
 
+  let usedHtmlFallback = false;
   let repos = [];
   if (reposRes.status === 'fulfilled' && reposRes.value.ok) {
     const reposJson = await reposRes.value.json();
@@ -342,6 +353,7 @@ async function fetchLiveGithubBundle(username, forceRefresh = false) {
         }));
     }
   } else {
+    usedHtmlFallback = true;
     try {
       const reposHtmlRes = await fetch(
         `https://github.com/${encodeURIComponent(username)}?tab=repositories`,
@@ -377,7 +389,7 @@ async function fetchLiveGithubBundle(username, forceRefresh = false) {
     const headRepos = repos.slice(0, 10);
     const tailRepos = repos.slice(10);
     const enrichedStacks = await Promise.all(
-      headRepos.map((repo) => enrichRepoStackFromGithub(repo, apiHeaders))
+      headRepos.map((repo) => enrichRepoStackFromGithub(repo, apiHeaders, usedHtmlFallback))
     );
     repos = [...enrichedStacks, ...tailRepos];
   }

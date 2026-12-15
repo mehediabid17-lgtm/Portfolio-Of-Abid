@@ -1089,6 +1089,13 @@
 
   const DEFAULT_GITHUB_REPOS = [
     {
+      name: 'happy-6th-Anniversary',
+      url: 'https://github.com/mehediabid17-lgtm/happy-6th-Anniversary',
+      homepage: 'https://happy-6th-anniversary-zeta.vercel.app',
+      language: 'TypeScript',
+      pushedAt: '2026-12-15'
+    },
+    {
       name: 'LabFix---University-Lab-Maintenance',
       url: 'https://github.com/mehediabid17-lgtm/LabFix---University-Lab-Maintenance',
       homepage: 'https://labfix-1.ai.studio/',
@@ -1642,14 +1649,16 @@
     githubDataLoadStarted = true;
 
     const username = extractGithubUsername();
-    const cacheKey = `portfolio-gh-v3-${username}`;
+    const cacheKey = `portfolio-gh-v4-${username}`;
     try {
       const cachedRaw = window.sessionStorage.getItem(cacheKey);
       if (cachedRaw) {
         const cached = JSON.parse(cachedRaw);
-        if (cached && cached.ts && Date.now() - cached.ts < 3 * 60 * 1000 && cached.data) {
+        if (cached && cached.ts && cached.data) {
           applyGithubBundle(cached.data);
-          return;
+          if (Date.now() - cached.ts < 45 * 1000) {
+            return;
+          }
         }
       }
     } catch (_) {}
